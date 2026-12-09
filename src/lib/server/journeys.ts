@@ -19,7 +19,6 @@ export interface JourneyRow {
   fuzzy_prediction: number;
   equal_weighted_prediction: number;
   actual_discomfort: number | null;
-  conditions_changed: boolean | null;
   created_at: string;
   completed_at: string | null;
 }
@@ -81,16 +80,11 @@ export async function listJourneys(): Promise<JourneyRow[]> {
  * Save the passenger's final rating. Returns null when the journey does not
  * exist or was already completed (a completed journey is never modified).
  */
-export async function completeJourney(
-  journeyId: string,
-  actualDiscomfort: number,
-  conditionsChanged: boolean,
-): Promise<JourneyRow | null> {
+export async function completeJourney(journeyId: string, actualDiscomfort: number): Promise<JourneyRow | null> {
   const { data, error } = await getSupabase()
     .from("journeys")
     .update({
       actual_discomfort: actualDiscomfort,
-      conditions_changed: conditionsChanged,
       completed_at: new Date().toISOString(),
     })
     .eq("journey_id", journeyId)

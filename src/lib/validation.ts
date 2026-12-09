@@ -45,10 +45,9 @@ export function parseStartJourney(body: unknown): Parsed<JourneyConditions & { p
 }
 
 /** Validate the body of POST /api/journeys/[id]/complete. */
-export function parseCompleteJourney(body: unknown): Parsed<{ actualDiscomfort: number; conditionsChanged: boolean }> {
+export function parseCompleteJourney(body: unknown): Parsed<{ actualDiscomfort: number }> {
   const b = (body ?? {}) as Record<string, unknown>;
   const actualDiscomfort = intInRange(b.actualDiscomfort, 0, 10);
   if (actualDiscomfort === null) return { ok: false, error: "actualDiscomfort must be a whole number from 0 to 10." };
-  if (typeof b.conditionsChanged !== "boolean") return { ok: false, error: "conditionsChanged must be true or false." };
-  return { ok: true, value: { actualDiscomfort, conditionsChanged: b.conditionsChanged } };
+  return { ok: true, value: { actualDiscomfort } };
 }

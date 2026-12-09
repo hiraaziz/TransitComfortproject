@@ -14,10 +14,8 @@ This is a research project for the Urban Computing seminar at the University of 
 - **Participant page (`/`)**: the passenger enters the journey conditions at the start, rates their real
   discomfort at the end, and only then sees the prediction. They don't see it earlier, so it can't
   influence their rating.
-- **Researcher page (`/researcher`)**:
-  - A model explorer: move sliders and compare both models live. Anyone can use it, and it saves nothing.
-  - Study results, protected by a password: accuracy of each model (MAE, RMSE, bias), all journeys, and a
-    CSV download.
+- **Researcher page (`/researcher`)**: study results, protected by a password: accuracy of each model
+  (MAE, RMSE, bias), all journeys, and a CSV download.
 - **Database**: Supabase (hosted Postgres) stores the journeys, predictions and real ratings.
 - **Improvements to the fuzzy model** (compared with the Python version):
   1. **Full 0–10 range.** Before, the fuzzy score could only go from 0.93 to 9.07. It is now stretched so

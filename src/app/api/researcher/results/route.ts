@@ -29,7 +29,6 @@ export async function GET() {
         thermalRating: j.temperature,
         seating: j.seating,
         duration: j.duration,
-        conditionsChanged: Boolean(j.conditions_changed),
         actual: Number(j.actual_discomfort),
         predictions: {
           fuzzy: Number(j.fuzzy_prediction),

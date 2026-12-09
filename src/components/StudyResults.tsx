@@ -130,13 +130,10 @@ function ResultsView({
   inProgressCount: number;
   onRefresh: () => void;
 }) {
-  const [excludeChanged, setExcludeChanged] = useState(false);
-  const visible = excludeChanged ? rows.filter((r) => !r.conditionsChanged) : rows;
-  const stats = computeStats(visible);
-  const changedCount = rows.filter((r) => r.conditionsChanged).length;
+  const stats = computeStats(rows);
 
   function downloadCsv() {
-    const blob = new Blob([toCsv(visible)], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -152,19 +149,10 @@ function ResultsView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={excludeChanged}
-            onChange={(e) => setExcludeChanged(e.target.checked)}
-            className="size-4 accent-teal-600"
-          />
-          Exclude journeys where conditions changed ({changedCount})
-        </label>
-        <div className="ml-auto flex gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex gap-2">
           <SmallButton onClick={onRefresh}>Refresh</SmallButton>
-          <SmallButton onClick={downloadCsv} disabled={visible.length === 0}>
+          <SmallButton onClick={downloadCsv} disabled={rows.length === 0}>
             Download CSV
           </SmallButton>
           <SmallButton onClick={signOut}>Sign out</SmallButton>
@@ -173,13 +161,13 @@ function ResultsView({
 
       {!stats ? (
         <Alert tone="info">
-          No completed journeys {excludeChanged && rows.length > 0 ? "match this filter" : "yet"}.
+          No completed journeys yet.
           {inProgressCount > 0 && ` ${inProgressCount} journey(s) started but not completed.`}
         </Alert>
       ) : (
         <>
           <Summary stats={stats} inProgressCount={inProgressCount} />
-          <ResultsTable rows={visible} />
+          <ResultsTable rows={rows} />
         </>
       )}
     </div>
@@ -262,7 +250,6 @@ function ResultsTable({ rows }: { rows: ResultRow[] }) {
             </th>
             <th className="px-3 py-2 font-medium">Seating</th>
             <th className="px-3 py-2 text-right font-medium">Min</th>
-            <th className="px-3 py-2 font-medium">Changed</th>
             <th className="bg-amber-50 px-3 py-2 text-right font-medium text-amber-900">Actual</th>
             {MODELS.map((m) => (
               <th key={m.key} className={`px-3 py-2 text-right font-medium ${MODEL_COLORS[m.key]}`}>
@@ -288,7 +275,6 @@ function ResultsTable({ rows }: { rows: ResultRow[] }) {
                 </td>
                 <td className="px-3 py-2 capitalize">{r.seating}</td>
                 <td className="px-3 py-2 text-right">{r.duration}</td>
-                <td className="px-3 py-2">{r.conditionsChanged ? "Yes" : "No"}</td>
                 <td className="bg-amber-50 px-3 py-2 text-right font-semibold">{r.actual}</td>
                 {MODELS.map((m) => {
                   const isClosest = closest.includes(m.key);

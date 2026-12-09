@@ -12,7 +12,6 @@ const row = (actual: number, fuzzy: number, weighted: number, equalWeighted: num
   thermalRating: null,
   seating: "seated",
   duration: 45,
-  conditionsChanged: false,
   actual,
   predictions: { fuzzy, weighted, equalWeighted },
 });

@@ -11,7 +11,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/journeys/[i
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
 
   try {
-    const row = await completeJourney(journeyId, parsed.value.actualDiscomfort, parsed.value.conditionsChanged);
+    const row = await completeJourney(journeyId, parsed.value.actualDiscomfort);
     if (!row) {
       return Response.json({ error: "Journey not found or already completed." }, { status: 409 });
     }

@@ -21,7 +21,6 @@ export interface ResultRow {
   thermalRating: number | null;
   seating: "seated" | "standing";
   duration: number;
-  conditionsChanged: boolean;
   actual: number;
   predictions: Record<ModelKey, number>;
 }
@@ -99,7 +98,6 @@ export function toCsv(rows: ResultRow[]): string {
     "thermal_rating_legacy",
     "seating",
     "duration",
-    "conditions_changed",
     "actual_discomfort",
     "fuzzy_prediction",
     "weighted_prediction",
@@ -119,7 +117,6 @@ export function toCsv(rows: ResultRow[]): string {
       r.thermalRating ?? "",
       r.seating,
       r.duration,
-      r.conditionsChanged,
       r.actual,
       r.predictions.fuzzy,
       r.predictions.weighted,

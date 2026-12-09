@@ -221,7 +221,6 @@ function StartForm({ onStarted }: { onStarted: (journeyId: string) => void }) {
 function InProgress({ journeyId, onCompleted }: { journeyId: string; onCompleted: (view: JourneyView) => void }) {
   const [showCompletion, setShowCompletion] = useState(false);
   const [actual, setActual] = useState<number | null>(null);
-  const [changed, setChanged] = useState<"yes" | "no" | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ tone: "warning" | "error"; text: string } | null>(null);
 
@@ -239,8 +238,8 @@ function InProgress({ journeyId, onCompleted }: { journeyId: string; onCompleted
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (actual === null || changed === null) {
-      setMessage({ tone: "warning", text: "Please answer both questions." });
+    if (actual === null) {
+      setMessage({ tone: "warning", text: "Please rate your overall discomfort." });
       return;
     }
     setMessage(null);
@@ -249,7 +248,7 @@ function InProgress({ journeyId, onCompleted }: { journeyId: string; onCompleted
       const res = await fetch(`/api/journeys/${encodeURIComponent(journeyId)}/complete`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actualDiscomfort: actual, conditionsChanged: changed === "yes" }),
+        body: JSON.stringify({ actualDiscomfort: actual }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error);
@@ -277,17 +276,6 @@ function InProgress({ journeyId, onCompleted }: { journeyId: string; onCompleted
           options={Array.from({ length: 11 }, (_, i) => ({ value: i, label: String(i) }))}
           value={actual}
           onChange={setActual}
-        />
-        <ChoiceGroup
-          name="changed"
-          label="Did conditions change significantly during the journey?"
-          hint="For example, crowding, noise, temperature or seating."
-          options={[
-            { value: "no", label: "No" },
-            { value: "yes", label: "Yes" },
-          ]}
-          value={changed}
-          onChange={setChanged}
         />
         {message && <Alert tone={message.tone}>{message.text}</Alert>}
         <Button type="submit" disabled={submitting}>

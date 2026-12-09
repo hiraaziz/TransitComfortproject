@@ -55,7 +55,7 @@ src/
   app/
     layout.tsx                       Root layout (header/nav, footer)
     page.tsx                         Participant page (wraps <ParticipantFlow/> in <Suspense>)
-    researcher/page.tsx              Researcher view: study results (password) + model explorer
+    researcher/page.tsx              Researcher view: study results (password)
     api/journeys/route.ts            POST   start a journey (computes all predictions server-side)
     api/journeys/[id]/route.ts       GET    journey status / summary
     api/journeys/[id]/complete/route.ts  POST  save the final rating (once only)
@@ -63,7 +63,6 @@ src/
     api/researcher/results/route.ts  GET  all completed journeys + predictions (researcher only)
   components/
     ParticipantFlow.tsx              Client: start form → in progress → rating → summary
-    ResearcherExplorer.tsx           Client: sliders, metrics, bar chart, contributions, top rules
     StudyResults.tsx                 Client: researcher login, MAE/RMSE/bias per model, results table, CSV
     ui.tsx                           Slider, ChoiceGroup, ProgressBar, Metric, Alert, Button, Details
   lib/
@@ -93,7 +92,7 @@ supabase/migrations/                 SQL to run on an existing database, in date
 |---|---|---|---|
 | POST | `/api/journeys` | `{ participantId: uuid, crowding: 0–10, noise: 0–10, temperature: 10–35 (°C), seating: "seated"\|"standing", duration: 30–60 }` (whole numbers) | 201 `{ journeyId }`, 400, 500 |
 | GET | `/api/journeys/:id` | n/a | 200 `JourneyView`, 400 invalid id, 404, 500 |
-| POST | `/api/journeys/:id/complete` | `{ actualDiscomfort: 0–10, conditionsChanged: boolean }` | 200 `JourneyView`, 400, 409 not found / already completed, 500 |
+| POST | `/api/journeys/:id/complete` | `{ actualDiscomfort: 0–10 }` | 200 `JourneyView`, 400, 409 not found / already completed, 500 |
 | POST | `/api/researcher/session` | `{ password }` | 200 + `tc_researcher` cookie, 401, 503 not configured |
 | DELETE | `/api/researcher/session` | n/a | 200 (cookie cleared) |
 | GET | `/api/researcher/results` | n/a (cookie) | 200 `{ completed: ResultRow[], inProgressCount }`, 401, 503, 500 |
@@ -121,7 +120,7 @@ Errors are `{ error: string }` with a participant-friendly message; details go t
    that journey. Don't add features that list or expose journey ids.
 7. No personal data: the participant id is a random UUID stored in `localStorage`.
 8. **Participant data is researcher-only.** `/api/researcher/results` must check `isResearcher()` and must
-   never return `journey_id`. Keep the model explorer usable without signing in.
+   never return `journey_id`.
 
 ## Conventions
 
@@ -141,5 +140,5 @@ Errors are `{ error: string }` with a participant-friendly message; details go t
    plus Preview if needed).
 3. Deploy. Nothing else is needed: the API routes run as Vercel Functions.
 
-On `/researcher`, the model explorer is public; the study results need `RESEARCHER_PASSWORD`. This is one
+On `/researcher`, the study results need `RESEARCHER_PASSWORD`. This is one
 shared password (no user accounts). For a larger study, replace it with Supabase Auth or similar.
