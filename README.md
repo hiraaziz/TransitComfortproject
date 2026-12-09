@@ -126,7 +126,7 @@ npm test        # run the tests
 
 ## Deploy on Vercel
 
-Set **Root Directory** to `nextjs` and add the same three environment variables (`SUPABASE_URL`,
+Leave **Root Directory** as the repository root and add the same three environment variables (`SUPABASE_URL`,
 `SUPABASE_SECRET_KEY`, `RESEARCHER_PASSWORD`). Then redeploy.
 
 ## Where the code is

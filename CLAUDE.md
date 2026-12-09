@@ -23,7 +23,7 @@ rescaled so scores span the full 0–10 range. The Python app and `../database/s
 
 ## Commands
 
-Run from this `nextjs/` folder:
+Run from the repository root:
 
 ```bash
 npm install          # install dependencies
@@ -136,7 +136,7 @@ Errors are `{ error: string }` with a participant-friendly message; details go t
 
 ## Deployment (Vercel)
 
-1. Import the GitHub repo in Vercel and set **Root Directory** to `nextjs`.
+1. Import the GitHub repo in Vercel and leave **Root Directory** as the repository root (the default).
 2. Add environment variables `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `RESEARCHER_PASSWORD` (Production,
    plus Preview if needed).
 3. Deploy. Nothing else is needed: the API routes run as Vercel Functions.
