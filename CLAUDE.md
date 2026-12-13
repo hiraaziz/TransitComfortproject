@@ -82,6 +82,7 @@ src/
     analysis.ts                      Model accuracy stats (MAE, RMSE, bias, closest model) + CSV export
     journeyView.ts                   Maps a DB row to what the participant may see
     validation.ts                    Request-body validation for the API routes
+    participants.ts                  The 15 fixed participant IDs + parseParticipantId
 supabase/schema.sql                  `journeys` table + RLS (fresh installs)
 supabase/migrations/                 SQL to run on an existing database, in date order
 ```
@@ -90,7 +91,7 @@ supabase/migrations/                 SQL to run on an existing database, in date
 
 | Method | Path | Body | Responses |
 |---|---|---|---|
-| POST | `/api/journeys` | `{ participantId: uuid, crowding: 0–10, noise: 0–10, temperature: 10–35 (°C), seating: "seated"\|"standing", duration: 30–60 }` (whole numbers) | 201 `{ journeyId }`, 400, 500 |
+| POST | `/api/journeys` | `{ participantId: "P01"–"P15", crowding: 0–10, noise: 0–10, temperature: 10–35 (°C), seating: "seated"\|"standing", duration: 30–60 }` (whole numbers) | 201 `{ journeyId }`, 400, 500 |
 | GET | `/api/journeys/:id` | n/a | 200 `JourneyView`, 400 invalid id, 404, 500 |
 | POST | `/api/journeys/:id/complete` | `{ actualDiscomfort: 0–10 }` | 200 `JourneyView`, 400, 409 not found / already completed, 500 |
 | POST | `/api/researcher/session` | `{ password }` | 200 + `tc_researcher` cookie, 401, 503 not configured |
@@ -118,7 +119,8 @@ Errors are `{ error: string }` with a participant-friendly message; details go t
    imports `server-only`. Client Components talk to the database only through the API routes.
 6. The journey id in the URL (`/?journey=<uuid>`) is a **bearer token**: anyone with the link can complete
    that journey. Don't add features that list or expose journey ids.
-7. No personal data: the participant id is a random UUID stored in `localStorage`.
+7. No personal data: participants enter one of 15 fixed IDs (`P01`–`P15`, `src/lib/participants.ts`); the
+   last one used is remembered in `localStorage`. The researcher view shows it in full.
 8. **Participant data is researcher-only.** `/api/researcher/results` must check `isResearcher()` and must
    never return `journey_id`.
 

@@ -1,4 +1,5 @@
 import { TEMPERATURE_MAX, TEMPERATURE_MIN, type JourneyConditions, type Seating } from "@/lib/models";
+import { parseParticipantId } from "@/lib/participants";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -16,14 +17,14 @@ export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 /** Validate the body of POST /api/journeys. Sliders send whole numbers only. */
 export function parseStartJourney(body: unknown): Parsed<JourneyConditions & { participantId: string }> {
   const b = (body ?? {}) as Record<string, unknown>;
-  const participantId = parseUuid(b.participantId);
+  const participantId = parseParticipantId(b.participantId);
   const crowding = intInRange(b.crowding, 0, 10);
   const noise = intInRange(b.noise, 0, 10);
   const temperature = intInRange(b.temperature, TEMPERATURE_MIN, TEMPERATURE_MAX);
   const duration = intInRange(b.duration, 30, 60);
   const seating = typeof b.seating === "string" ? b.seating.trim().toLowerCase() : "";
 
-  if (!participantId) return { ok: false, error: "participantId must be a UUID." };
+  if (!participantId) return { ok: false, error: "Please enter a valid participant ID (P01–P15)." };
   if (crowding === null || noise === null) {
     return { ok: false, error: "crowding and noise must be whole numbers from 0 to 10." };
   }

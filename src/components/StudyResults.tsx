@@ -269,9 +269,7 @@ function ResultsTable({ rows }: { rows: ResultRow[] }) {
               <tr key={`${r.participantId}-${r.createdAt}`} className="border-t border-slate-100">
                 <td className="px-3 py-2 text-slate-400">{i + 1}</td>
                 <td className="whitespace-nowrap px-3 py-2">{new Date(r.completedAt).toLocaleString()}</td>
-                <td className="px-3 py-2 font-mono text-xs" title={r.participantId}>
-                  {r.participantId.slice(0, 8)}
-                </td>
+                <td className="px-3 py-2 font-mono text-xs">{r.participantId}</td>
                 <td className="px-3 py-2">
                   {r.crowding} / {r.noise} /{" "}
                   {r.temperatureC !== null ? `${r.temperatureC} °C` : `${r.thermalRating} (rating)`}

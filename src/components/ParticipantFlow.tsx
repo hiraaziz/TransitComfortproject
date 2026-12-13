@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 
 import type { JourneyView } from "@/lib/journeyView";
 import type { Seating } from "@/lib/models";
+import { parseParticipantId } from "@/lib/participants";
 import { TEMPERATURE_MAX, TEMPERATURE_MIN } from "@/lib/models/thermal";
 import { Alert, Button, ChoiceGroup, Details, Metric, ProgressBar, Slider } from "./ui";
 
@@ -95,16 +96,18 @@ export function ParticipantFlow() {
   );
 }
 
-function getParticipantId(): string {
-  let id = localStorage.getItem(PARTICIPANT_KEY);
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem(PARTICIPANT_KEY, id);
-  }
-  return id;
-}
+const noSubscribe = () => () => {};
 
 function StartForm({ onStarted }: { onStarted: (journeyId: string) => void }) {
+  // Prefill the ID last used in this browser (older versions stored a random UUID here, which is ignored).
+  // Prefill the ID last used in this browser; null until the participant types something.
+  const savedId = useSyncExternalStore(
+    noSubscribe,
+    () => parseParticipantId(localStorage.getItem(PARTICIPANT_KEY)) ?? "",
+    () => "",
+  );
+  const [typedId, setTypedId] = useState<string | null>(null);
+  const participantId = typedId ?? savedId;
   const [crowding, setCrowding] = useState(5);
   const [noise, setNoise] = useState(5);
   const [temperature, setTemperature] = useState(21);
@@ -116,6 +119,11 @@ function StartForm({ onStarted }: { onStarted: (journeyId: string) => void }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    const id = parseParticipantId(participantId);
+    if (!id) {
+      setMessage({ tone: "warning", text: "Please enter the participant ID you were given (P01–P15)." });
+      return;
+    }
     if (!consent || seating === null) {
       setMessage({ tone: "warning", text: "Please select your seating situation and confirm your agreement." });
       return;
@@ -126,10 +134,11 @@ function StartForm({ onStarted }: { onStarted: (journeyId: string) => void }) {
       const res = await fetch("/api/journeys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ participantId: getParticipantId(), crowding, noise, temperature, seating, duration }),
+        body: JSON.stringify({ participantId: id, crowding, noise, temperature, seating, duration }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error);
+      localStorage.setItem(PARTICIPANT_KEY, id);
       localStorage.setItem(ACTIVE_JOURNEY_KEY, body.journeyId);
       onStarted(body.journeyId);
     } catch {
@@ -149,6 +158,20 @@ function StartForm({ onStarted }: { onStarted: (journeyId: string) => void }) {
       </div>
 
       <form onSubmit={submit} className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <label className="block">
+          <span className="font-medium">Participant ID</span>
+          <span className="block text-sm text-slate-500">The ID you were given for this study, e.g. P01</span>
+          <input
+            type="text"
+            value={participantId}
+            onChange={(e) => setTypedId(e.target.value)}
+            onBlur={() => setTypedId(parseParticipantId(participantId) ?? participantId)}
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={8}
+            className="mt-1 w-40 rounded-lg border border-slate-300 px-3 py-2 font-mono uppercase focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+          />
+        </label>
         <Slider
           label="How crowded is the train?"
           hint="0 = Almost empty · 5 = Most seats occupied · 10 = Extremely crowded"
