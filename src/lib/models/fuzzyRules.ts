@@ -43,6 +43,10 @@ export function determineConsequent(
   // Interaction: heat and crowding (body heat, stuffy air). Cold is not made worse by crowding.
   if (temperature === "hot" && c === 2) severity += 1.0;
 
+  // Interaction: loud noise and duration (pilot adjustment 2026-12-13: sustained loud noise becomes
+  // tiring, so an otherwise comfortable seated journey with high noise reaches ~6 at 45 minutes)
+  if (n === 2) severity += 1.5 * d;
+
   // Interaction: standing and duration
   if (s === 1) severity += 0.5 * d;
 

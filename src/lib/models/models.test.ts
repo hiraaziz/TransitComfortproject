@@ -91,6 +91,16 @@ describe("fuzzy model", () => {
     expect(predictFuzzy(journey(9, 8, COMFORTABLE, "standing", 30)).score).toBeCloseTo(high);
   });
 
+  it("rates a comfortable seated 45-minute journey with loud noise around 6", () => {
+    for (const noise of [8, 9, 10]) {
+      const score = predictFuzzy(journey(3, noise, COMFORTABLE, "seated", 45)).score;
+      expect(score).toBeGreaterThan(5.5);
+      expect(score).toBeLessThan(6.5);
+    }
+    // Loud noise is tiring over time: the same conditions are milder on a 30-minute journey
+    expect(predictFuzzy(journey(3, 8, COMFORTABLE, "seated", 30)).score).toBeLessThan(3);
+  });
+
   it("does not penalize a long journey in comfortable conditions", () => {
     expect(predictFuzzy(journey(0, 0, COMFORTABLE, "seated", 60)).score).toBe(
       predictFuzzy(journey(0, 0, COMFORTABLE, "seated", 30)).score,
