@@ -133,14 +133,20 @@ function ResultsView({
   inProgressCount: number;
   onRefresh: () => void;
 }) {
-  const stats = computeStats(rows);
+  // "" = all participants. Entries keep their number (#) from the full list when filtered.
+  const [participant, setParticipant] = useState("");
+  const participants = [...new Set(rows.map((r) => r.participantId))].sort();
+  const selected = participants.includes(participant) ? participant : "";
+  const entries = rows.map((row, index) => ({ row, number: index + 1 })).filter((e) => !selected || e.row.participantId === selected);
+  const shown = entries.map((e) => e.row);
+  const stats = computeStats(shown);
 
   function downloadCsv() {
-    const blob = new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob([toCsv(shown)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `transitcomfort-results-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `transitcomfort-results-${selected ? `${selected}-` : ""}${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -152,10 +158,26 @@ function ResultsView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="flex items-center gap-2 text-sm">
+          <span className="font-medium text-slate-700">Participant</span>
+          <select
+            value={selected}
+            onChange={(e) => setParticipant(e.target.value)}
+            disabled={participants.length === 0}
+            className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+          >
+            <option value="">All participants ({rows.length})</option>
+            {participants.map((id) => (
+              <option key={id} value={id}>
+                {id} ({rows.filter((r) => r.participantId === id).length})
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="flex gap-2">
           <SmallButton onClick={onRefresh}>Refresh</SmallButton>
-          <SmallButton onClick={downloadCsv} disabled={rows.length === 0}>
+          <SmallButton onClick={downloadCsv} disabled={shown.length === 0}>
             Download CSV
           </SmallButton>
           <SmallButton onClick={signOut}>Sign out</SmallButton>
@@ -169,8 +191,14 @@ function ResultsView({
         </Alert>
       ) : (
         <>
-          <Summary stats={stats} inProgressCount={inProgressCount} />
-          <ResultsTable rows={rows} onDeleted={onRefresh} />
+          {selected && (
+            <Alert tone="info">
+              Showing only participant <strong>{selected}</strong>. The figures below and the CSV download cover this
+              participant&apos;s journeys only.
+            </Alert>
+          )}
+          <Summary stats={stats} inProgressCount={selected ? 0 : inProgressCount} />
+          <ResultsTable entries={entries} onDeleted={onRefresh} />
         </>
       )}
     </div>
@@ -236,27 +264,19 @@ function Summary({ stats, inProgressCount }: { stats: NonNullable<ReturnType<typ
   );
 }
 
-type ParticipantSort = "none" | "asc" | "desc";
-
-function ResultsTable({ rows, onDeleted }: { rows: ResultRow[]; onDeleted: () => void }) {
+function ResultsTable({
+  entries,
+  onDeleted,
+}: {
+  entries: { row: ResultRow; number: number }[];
+  onDeleted: () => void;
+}) {
   const [deleting, setDeleting] = useState<string | null>(null);
-  // Sort by participant ID (then by time); "none" keeps the order in which journeys were recorded.
-  const [participantSort, setParticipantSort] = useState<ParticipantSort>("none");
-  const numbered = rows.map((row, index) => ({ row, index }));
-  const sorted =
-    participantSort === "none"
-      ? numbered
-      : [...numbered].sort(
-          (a, b) =>
-            (participantSort === "asc" ? 1 : -1) * a.row.participantId.localeCompare(b.row.participantId) ||
-            a.index - b.index,
-        );
-  const nextSort: Record<ParticipantSort, ParticipantSort> = { none: "asc", asc: "desc", desc: "none" };
   const [error, setError] = useState<string | null>(null);
 
-  async function remove(row: ResultRow, index: number) {
+  async function remove(row: ResultRow, number: number) {
     const when = new Date(row.completedAt).toLocaleString();
-    if (!window.confirm(`Delete entry #${index + 1} (${row.participantId}, ${when})? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete entry #${number} (${row.participantId}, ${when})? This cannot be undone.`)) return;
     setDeleting(row.rowKey);
     setError(null);
     const res = await fetch(`/api/researcher/journeys/${row.rowKey}`, { method: "DELETE" }).catch(() => null);
@@ -278,22 +298,7 @@ function ResultsTable({ rows, onDeleted }: { rows: ResultRow[]; onDeleted: () =>
             <tr>
               <th className="px-3 py-2 font-medium">#</th>
               <th className="px-3 py-2 font-medium">Completed</th>
-              <th
-                className="px-3 py-2 font-medium"
-                aria-sort={participantSort === "asc" ? "ascending" : participantSort === "desc" ? "descending" : "none"}
-              >
-                <button
-                  type="button"
-                  onClick={() => setParticipantSort(nextSort[participantSort])}
-                  className="inline-flex items-center gap-1 hover:text-slate-900"
-                  title="Sort by participant (A–Z, Z–A, original order)"
-                >
-                  Participant
-                  <span aria-hidden className="text-xs">
-                    {participantSort === "asc" ? "▲" : participantSort === "desc" ? "▼" : "↕"}
-                  </span>
-                </button>
-              </th>
+              <th className="px-3 py-2 font-medium">Participant</th>
               <th
                 className="px-3 py-2 font-medium"
                 title="Crowding (0–10) / noise (0–10) / temperature in °C (older journeys: thermal-discomfort rating 0–10)"
@@ -315,11 +320,11 @@ function ResultsTable({ rows, onDeleted }: { rows: ResultRow[]; onDeleted: () =>
             </tr>
           </thead>
           <tbody className="tabular-nums">
-            {sorted.map(({ row: r, index: i }) => {
+            {entries.map(({ row: r, number }) => {
               const closest = closestModels(r, COMPARED_MODELS);
               return (
                 <tr key={r.rowKey} className="border-t border-slate-100">
-                  <td className="px-3 py-2 text-slate-400">{i + 1}</td>
+                  <td className="px-3 py-2 text-slate-400">{number}</td>
                   <td className="whitespace-nowrap px-3 py-2">{new Date(r.completedAt).toLocaleString()}</td>
                   <td className="px-3 py-2 font-mono text-xs">{r.participantId}</td>
                   <td className="px-3 py-2">
@@ -349,7 +354,7 @@ function ResultsTable({ rows, onDeleted }: { rows: ResultRow[]; onDeleted: () =>
                   <td className="px-3 py-2 text-right">
                     <button
                       type="button"
-                      onClick={() => remove(r, i)}
+                      onClick={() => remove(r, number)}
                       disabled={deleting !== null}
                       className="rounded-md border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
