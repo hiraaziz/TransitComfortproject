@@ -236,8 +236,22 @@ function Summary({ stats, inProgressCount }: { stats: NonNullable<ReturnType<typ
   );
 }
 
+type ParticipantSort = "none" | "asc" | "desc";
+
 function ResultsTable({ rows, onDeleted }: { rows: ResultRow[]; onDeleted: () => void }) {
   const [deleting, setDeleting] = useState<string | null>(null);
+  // Sort by participant ID (then by time); "none" keeps the order in which journeys were recorded.
+  const [participantSort, setParticipantSort] = useState<ParticipantSort>("none");
+  const numbered = rows.map((row, index) => ({ row, index }));
+  const sorted =
+    participantSort === "none"
+      ? numbered
+      : [...numbered].sort(
+          (a, b) =>
+            (participantSort === "asc" ? 1 : -1) * a.row.participantId.localeCompare(b.row.participantId) ||
+            a.index - b.index,
+        );
+  const nextSort: Record<ParticipantSort, ParticipantSort> = { none: "asc", asc: "desc", desc: "none" };
   const [error, setError] = useState<string | null>(null);
 
   async function remove(row: ResultRow, index: number) {
@@ -264,7 +278,22 @@ function ResultsTable({ rows, onDeleted }: { rows: ResultRow[]; onDeleted: () =>
             <tr>
               <th className="px-3 py-2 font-medium">#</th>
               <th className="px-3 py-2 font-medium">Completed</th>
-              <th className="px-3 py-2 font-medium">Participant</th>
+              <th
+                className="px-3 py-2 font-medium"
+                aria-sort={participantSort === "asc" ? "ascending" : participantSort === "desc" ? "descending" : "none"}
+              >
+                <button
+                  type="button"
+                  onClick={() => setParticipantSort(nextSort[participantSort])}
+                  className="inline-flex items-center gap-1 hover:text-slate-900"
+                  title="Sort by participant (A–Z, Z–A, original order)"
+                >
+                  Participant
+                  <span aria-hidden className="text-xs">
+                    {participantSort === "asc" ? "▲" : participantSort === "desc" ? "▼" : "↕"}
+                  </span>
+                </button>
+              </th>
               <th
                 className="px-3 py-2 font-medium"
                 title="Crowding (0–10) / noise (0–10) / temperature in °C (older journeys: thermal-discomfort rating 0–10)"
@@ -286,7 +315,7 @@ function ResultsTable({ rows, onDeleted }: { rows: ResultRow[]; onDeleted: () =>
             </tr>
           </thead>
           <tbody className="tabular-nums">
-            {rows.map((r, i) => {
+            {sorted.map(({ row: r, index: i }) => {
               const closest = closestModels(r, COMPARED_MODELS);
               return (
                 <tr key={r.rowKey} className="border-t border-slate-100">
