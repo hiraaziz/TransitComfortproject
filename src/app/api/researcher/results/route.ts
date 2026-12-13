@@ -1,6 +1,6 @@
 import type { ResultRow } from "@/lib/analysis";
 import { listJourneys } from "@/lib/server/journeys";
-import { isResearcher, isResearcherLoginConfigured, researcherRowKey } from "@/lib/server/researcherAuth";
+import { isResearcher, isResearcherLoginConfigured } from "@/lib/server/researcherAuth";
 
 /**
  * GET /api/researcher/results: all completed journeys with the actual rating and
@@ -20,7 +20,6 @@ export async function GET() {
     const completed: ResultRow[] = journeys
       .filter((j) => j.completed_at !== null && j.actual_discomfort !== null)
       .map((j) => ({
-        rowKey: researcherRowKey(j.journey_id),
         createdAt: j.created_at,
         completedAt: j.completed_at as string,
         participantId: j.participant_id,

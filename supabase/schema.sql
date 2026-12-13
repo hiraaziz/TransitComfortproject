@@ -26,6 +26,9 @@ create table if not exists public.journeys (
 
     created_at                timestamptz not null default now(),
     completed_at              timestamptz,
+    -- When created_at / completed_at were changed afterwards: the times the entry was actually recorded
+    original_created_at       timestamptz,
+    original_completed_at     timestamptz,
 
     -- Every journey has exactly one kind of temperature value
     constraint journeys_one_temperature check (num_nonnulls(temperature, temperature_c) = 1)

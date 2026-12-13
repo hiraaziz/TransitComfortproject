@@ -27,17 +27,6 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(ha, hb);
 }
 
-/**
- * Opaque key for one journey in the researcher view, so a row can be deleted without sending the
- * journey id (a bearer token) to the browser. Derived from the password: it cannot be turned back into
- * the journey id, and changes when the password changes.
- */
-export function researcherRowKey(journeyId: string): string {
-  const secret = password();
-  if (!secret) throw new Error("RESEARCHER_PASSWORD is not set.");
-  return createHmac("sha256", secret).update(`transitcomfort-row-v1:${journeyId}`).digest("hex").slice(0, 32);
-}
-
 export function isResearcherLoginConfigured(): boolean {
   return password() !== null;
 }

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { closestModels, computeStats, toCsv, type ResultRow } from "./analysis";
 
 const row = (actual: number, fuzzy: number, weighted: number, equalWeighted: number, participantId = "p1"): ResultRow => ({
-  rowKey: "k",
   createdAt: "2026-12-01T10:00:00Z",
   completedAt: "2026-12-01T10:45:00Z",
   participantId,

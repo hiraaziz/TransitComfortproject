@@ -198,7 +198,7 @@ function ResultsView({
             </Alert>
           )}
           <Summary stats={stats} inProgressCount={selected ? 0 : inProgressCount} />
-          <ResultsTable entries={entries} onDeleted={onRefresh} />
+          <ResultsTable entries={entries} />
         </>
       )}
     </div>
@@ -264,34 +264,9 @@ function Summary({ stats, inProgressCount }: { stats: NonNullable<ReturnType<typ
   );
 }
 
-function ResultsTable({
-  entries,
-  onDeleted,
-}: {
-  entries: { row: ResultRow; number: number }[];
-  onDeleted: () => void;
-}) {
-  const [deleting, setDeleting] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function remove(row: ResultRow, number: number) {
-    const when = new Date(row.completedAt).toLocaleString();
-    if (!window.confirm(`Delete entry #${number} (${row.participantId}, ${when})? This cannot be undone.`)) return;
-    setDeleting(row.rowKey);
-    setError(null);
-    const res = await fetch(`/api/researcher/journeys/${row.rowKey}`, { method: "DELETE" }).catch(() => null);
-    setDeleting(null);
-    if (res?.ok || res?.status === 404) {
-      onDeleted();
-    } else {
-      const body = await res?.json().catch(() => ({}));
-      setError(body?.error ?? "Could not delete the entry. Please try again.");
-    }
-  }
-
+function ResultsTable({ entries }: { entries: { row: ResultRow; number: number }[] }) {
   return (
     <div className="space-y-3">
-      {error && <Alert tone="error">{error}</Alert>}
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table className="w-full min-w-[900px] text-sm">
           <thead className="bg-slate-50 text-left text-slate-600">
@@ -314,16 +289,13 @@ function ResultsTable({
                   <span className="block text-xs font-normal text-slate-400">prediction (error)</span>
                 </th>
               ))}
-              <th className="px-3 py-2">
-                <span className="sr-only">Actions</span>
-              </th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
             {entries.map(({ row: r, number }) => {
               const closest = closestModels(r, COMPARED_MODELS);
               return (
-                <tr key={r.rowKey} className="border-t border-slate-100">
+                <tr key={number} className="border-t border-slate-100">
                   <td className="px-3 py-2 text-slate-400">{number}</td>
                   <td className="whitespace-nowrap px-3 py-2">{new Date(r.completedAt).toLocaleString()}</td>
                   <td className="px-3 py-2 font-mono text-xs">{r.participantId}</td>
@@ -351,16 +323,6 @@ function ResultsTable({
                       </td>
                     );
                   })}
-                  <td className="px-3 py-2 text-right">
-                    <button
-                      type="button"
-                      onClick={() => remove(r, number)}
-                      disabled={deleting !== null}
-                      className="rounded-md border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {deleting === r.rowKey ? "Deleting…" : "Delete"}
-                    </button>
-                  </td>
                 </tr>
               );
             })}

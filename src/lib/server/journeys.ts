@@ -21,6 +21,9 @@ export interface JourneyRow {
   actual_discomfort: number | null;
   created_at: string;
   completed_at: string | null;
+  /** Times the entry was actually recorded, when created_at / completed_at were changed afterwards. */
+  original_created_at?: string | null;
+  original_completed_at?: string | null;
 }
 
 interface NewJourney extends JourneyConditions {
@@ -74,13 +77,6 @@ export async function listJourneys(): Promise<JourneyRow[]> {
     rows.push(...((data ?? []) as JourneyRow[]));
     if (!data || data.length < pageSize) return rows;
   }
-}
-
-/** Delete one journey (researcher only). Returns false if it no longer exists. */
-export async function deleteJourney(journeyId: string): Promise<boolean> {
-  const { data, error } = await getSupabase().from("journeys").delete().eq("journey_id", journeyId).select("journey_id");
-  if (error) throw new Error(`Journey deletion failed: ${error.message}`);
-  return (data ?? []).length > 0;
 }
 
 /**

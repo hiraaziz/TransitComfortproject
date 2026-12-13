@@ -61,7 +61,6 @@ src/
     api/journeys/[id]/complete/route.ts  POST  save the final rating (once only)
     api/researcher/session/route.ts  POST sign in { password } / DELETE sign out
     api/researcher/results/route.ts  GET  all completed journeys + predictions (researcher only)
-    api/researcher/journeys/[key]/route.ts  DELETE one entry (researcher only)
   components/
     ParticipantFlow.tsx              Client: start form → in progress → rating → summary
     StudyResults.tsx                 Client: researcher login, MAE/RMSE/bias per model, results table, CSV
@@ -98,7 +97,6 @@ supabase/migrations/                 SQL to run on an existing database, in date
 | POST | `/api/researcher/session` | `{ password }` | 200 + `tc_researcher` cookie, 401, 503 not configured |
 | DELETE | `/api/researcher/session` | n/a | 200 (cookie cleared) |
 | GET | `/api/researcher/results` | n/a (cookie) | 200 `{ completed: ResultRow[], inProgressCount }`, 401, 503, 500 |
-| DELETE | `/api/researcher/journeys/:key` | n/a (cookie); `key` = `ResultRow.rowKey` | 200, 400, 401, 404, 503, 500 |
 
 `JourneyView` is `{ journeyId, status: "in_progress" }` or
 `{ journeyId, status: "completed", summary: { actualDiscomfort, predictedDiscomfort, label, explanation } }`.
@@ -116,8 +114,7 @@ Errors are `{ error: string }` with a participant-friendly message; details go t
    predictions for an in-progress journey (they would bias the participant's rating). Only
    `toJourneyView` decides what the browser sees.
 3. **Predictions are computed on the server** in `POST /api/journeys`; never accept them from the client.
-4. **A completed journey is never modified** (`completeJourney` filters on `completed_at is null`). The only
-   exception is deletion of a whole entry by the researcher (`DELETE /api/researcher/journeys/:key`).
+4. **A completed journey is never modified** (`completeJourney` filters on `completed_at is null`).
 5. **The Supabase secret key is server-only.** Use `getSupabase()` only from `src/lib/server/*`, which
    imports `server-only`. Client Components talk to the database only through the API routes.
 6. The journey id in the URL (`/?journey=<uuid>`) is a **bearer token**: anyone with the link can complete
@@ -125,8 +122,7 @@ Errors are `{ error: string }` with a participant-friendly message; details go t
 7. No personal data: participants enter one of 15 fixed IDs (`P01`–`P15`, `src/lib/participants.ts`); the
    last one used is remembered in `localStorage`. The researcher view shows it in full.
 8. **Participant data is researcher-only.** `/api/researcher/*` routes must check `isResearcher()` and must
-   never return `journey_id`. Rows are identified by `rowKey`, an HMAC of the journey id keyed with
-   `RESEARCHER_PASSWORD` (`researcherRowKey`).
+   never return `journey_id`. The researcher view has no delete feature (removed on request); don't add one.
 
 ## Conventions
 
