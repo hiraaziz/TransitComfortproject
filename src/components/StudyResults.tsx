@@ -12,6 +12,9 @@ type State =
   | { status: "error"; message: string }
   | { status: "ready"; rows: ResultRow[]; inProgressCount: number };
 
+/** The table highlights whichever of these two models is nearer to the actual rating (both when tied). */
+const COMPARED_MODELS: readonly ModelKey[] = ["fuzzy", "weighted"];
+
 const MODEL_COLORS: Record<ModelKey, string> = {
   fuzzy: "text-teal-700",
   weighted: "text-slate-700",
@@ -261,7 +264,7 @@ function ResultsTable({ rows }: { rows: ResultRow[] }) {
         </thead>
         <tbody className="tabular-nums">
           {rows.map((r, i) => {
-            const closest = closestModels(r);
+            const closest = closestModels(r, COMPARED_MODELS);
             return (
               <tr key={`${r.participantId}-${r.createdAt}`} className="border-t border-slate-100">
                 <td className="px-3 py-2 text-slate-400">{i + 1}</td>
@@ -282,8 +285,8 @@ function ResultsTable({ rows }: { rows: ResultRow[] }) {
                   return (
                     <td
                       key={m.key}
-                      className={`px-3 py-2 text-right ${isClosest ? "bg-teal-50 font-semibold" : ""}`}
-                      title={isClosest ? "Closest to the actual rating" : undefined}
+                      className={`px-3 py-2 text-right ${isClosest ? "bg-green-100 font-semibold" : ""}`}
+                      title={isClosest ? "Nearer to the actual rating (fuzzy logic vs. weighted)" : undefined}
                     >
                       {r.predictions[m.key].toFixed(2)}{" "}
                       <span className="text-xs text-slate-500">
@@ -299,7 +302,8 @@ function ResultsTable({ rows }: { rows: ResultRow[] }) {
         </tbody>
       </table>
       <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
-        Highlighted cells mark the model closest to the participant&apos;s actual rating for that journey.
+        Green cells mark which of fuzzy logic and weighted is nearer to the participant&apos;s actual rating (both
+        when tied).
       </p>
     </div>
   );

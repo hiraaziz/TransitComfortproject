@@ -36,8 +36,9 @@ export function determineConsequent(
   // a short crowded standing journey is medium and becomes high as it gets longer)
   if (c === 2 && s === 1) severity += 0.5 + 0.5 * d;
 
-  // Interaction: crowding and noise
-  if (c === 2 && n === 2) severity += 1.0;
+  // Interaction: crowding and noise (pilot adjustment 2026-12-13: lowered from 1.0 so that a seated
+  // crowded, noisy journey scores below the same journey standing; standing rules are unchanged)
+  if (c === 2 && n === 2) severity += 0.5;
 
   // Interaction: heat and crowding (body heat, stuffy air). Cold is not made worse by crowding.
   if (temperature === "hot" && c === 2) severity += 1.0;

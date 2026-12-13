@@ -52,17 +52,17 @@ export function absError(row: ResultRow, model: ModelKey): number {
   return Math.abs(row.predictions[model] - row.actual);
 }
 
-/** Models with the smallest absolute error for this journey. */
-export function closestModels(row: ResultRow): ModelKey[] {
-  const errors = MODELS.map((m) => absError(row, m.key));
+/** Models (all, or only the given ones) with the smallest absolute error for this journey. */
+export function closestModels(row: ResultRow, among: readonly ModelKey[] = MODELS.map((m) => m.key)): ModelKey[] {
+  const errors = among.map((key) => absError(row, key));
   const min = Math.min(...errors);
-  return MODELS.filter((_, i) => errors[i] - min < 1e-9).map((m) => m.key);
+  return among.filter((_, i) => errors[i] - min < 1e-9);
 }
 
 export function computeStats(rows: ResultRow[]): StudyStats | null {
   if (rows.length === 0) return null;
   const n = rows.length;
-  const closest = rows.map(closestModels);
+  const closest = rows.map((row) => closestModels(row));
 
   const models = MODELS.map(({ key, label }) => {
     const errors = rows.map((r) => r.predictions[key] - r.actual);

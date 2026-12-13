@@ -85,6 +85,12 @@ describe("fuzzy model", () => {
     );
   });
 
+  it("rates a short crowded, noisy journey medium when seated and high when standing", () => {
+    const high = ((7.5 - CENTROID_MIN) / (CENTROID_MAX - CENTROID_MIN)) * 10;
+    expect(predictFuzzy(journey(9, 8, COMFORTABLE, "seated", 30)).score).toBeCloseTo(5.0);
+    expect(predictFuzzy(journey(9, 8, COMFORTABLE, "standing", 30)).score).toBeCloseTo(high);
+  });
+
   it("does not penalize a long journey in comfortable conditions", () => {
     expect(predictFuzzy(journey(0, 0, COMFORTABLE, "seated", 60)).score).toBe(
       predictFuzzy(journey(0, 0, COMFORTABLE, "seated", 30)).score,
