@@ -37,19 +37,24 @@ describe("fuzzy rule base", () => {
     expect(determineConsequent("medium", "low", "comfortable", "standing", "long")).toBe("high");
   });
 
-  it("makes standing with high noise or a bad temperature high when short and very high when long", () => {
-    for (const [noise, temperature] of [["high", "comfortable"], ["low", "hot"], ["low", "cold"]] as const) {
-      expect(determineConsequent("medium", noise, temperature, "standing", "short")).toBe("high");
-      expect(determineConsequent("medium", noise, temperature, "standing", "long")).toBe("very_high");
-    }
+  it("makes standing with high noise high when short and very high when long", () => {
+    expect(determineConsequent("medium", "high", "comfortable", "standing", "short")).toBe("high");
+    expect(determineConsequent("medium", "high", "comfortable", "standing", "long")).toBe("very_high");
   });
 
-  it("treats cold and hot alike unless the train is crowded, where heat is worse", () => {
-    expect(determineConsequent("low", "low", "cold", "seated", "short")).toBe(
-      determineConsequent("low", "low", "hot", "seated", "short"),
-    );
-    expect(determineConsequent("high", "low", "hot", "seated", "short")).toBe("high");
-    expect(determineConsequent("high", "low", "cold", "seated", "short")).toBe("medium");
+  it("makes standing in a hot train very high and in a cold train high", () => {
+    expect(determineConsequent("low", "low", "hot", "standing", "short")).toBe("very_high");
+    expect(determineConsequent("low", "low", "cold", "standing", "short")).toBe("high");
+  });
+
+  it("makes heat or cold alone high when seated and everything else is fine", () => {
+    expect(determineConsequent("low", "low", "cold", "seated", "short")).toBe("high");
+    expect(determineConsequent("low", "low", "hot", "seated", "short")).toBe("high");
+  });
+
+  it("makes high noise alone medium when short and high when long (seated, everything else fine)", () => {
+    expect(determineConsequent("low", "high", "comfortable", "seated", "short")).toBe("medium");
+    expect(determineConsequent("low", "high", "comfortable", "seated", "long")).toBe("high");
   });
 });
 
@@ -78,8 +83,8 @@ describe("fuzzy model", () => {
     expect(score(20)).toBeCloseTo(score(23));
   });
 
-  it("rates a hot crowded train worse than a cold crowded one", () => {
-    expect(predictFuzzy(journey(9, 3, 30, "seated", 45)).score).toBeGreaterThan(
+  it("rates a hot crowded train at least as bad as a cold crowded one", () => {
+    expect(predictFuzzy(journey(9, 3, 30, "seated", 45)).score).toBeGreaterThanOrEqual(
       predictFuzzy(journey(9, 3, 12, "seated", 45)).score,
     );
   });
@@ -99,14 +104,29 @@ describe("fuzzy model", () => {
     expect(predictFuzzy(journey(9, 8, COMFORTABLE, "standing", 30)).score).toBeCloseTo(high);
   });
 
-  it("rates a comfortable seated 45-minute journey with loud noise around 6", () => {
+  it("rates loud noise on an otherwise comfortable seated journey above 4, rising to 8 by 60 minutes", () => {
+    const high = ((7.5 - CENTROID_MIN) / (CENTROID_MAX - CENTROID_MIN)) * 10;
     for (const noise of [8, 9, 10]) {
-      const score = predictFuzzy(journey(3, noise, COMFORTABLE, "seated", 45)).score;
-      expect(score).toBeGreaterThan(5.5);
-      expect(score).toBeLessThan(6.5);
+      const score = (minutes: number) => predictFuzzy(journey(2, noise, COMFORTABLE, "seated", minutes)).score;
+      expect(score(30)).toBeGreaterThan(4);
+      expect(score(45)).toBeGreaterThan(score(30));
+      expect(score(45)).toBeLessThan(7.5);
+      expect(score(60)).toBeCloseTo(high);
     }
-    // Loud noise is tiring over time: the same conditions are milder on a 30-minute journey
-    expect(predictFuzzy(journey(3, 8, COMFORTABLE, "seated", 30)).score).toBeLessThan(3);
+  });
+
+  it("rates heat (27 °C+) above 6 and cold (12 °C and below) above 5 when seated and everything else is fine", () => {
+    for (const minutes of [30, 45, 60]) {
+      for (const t of [27, 30, 35]) expect(predictFuzzy(journey(2, 2, t, "seated", minutes)).score).toBeGreaterThan(6);
+      for (const t of [10, 12]) expect(predictFuzzy(journey(2, 2, t, "seated", minutes)).score).toBeGreaterThan(5);
+    }
+  });
+
+  it("rates standing in heat (27 °C+) as (about) 10 even when everything else is fine", () => {
+    for (const minutes of [30, 45, 60])
+      for (const t of [27, 30, 35]) expect(predictFuzzy(journey(2, 2, t, "standing", minutes)).score).toBeGreaterThan(9.8);
+    expect(predictFuzzy(journey(2, 2, 30, "standing", 30)).score).toBe(10);
+    expect(predictFuzzy(journey(2, 2, 30, "standing", 60)).score).toBe(10);
   });
 
   it("does not penalize a long journey in comfortable conditions", () => {
@@ -133,11 +153,11 @@ describe("fuzzy model", () => {
     expect(score(30)).toBeCloseTo(5.0);
     expect(score(45)).toBeGreaterThan(score(30));
     expect(score(60)).toBeCloseTo(high);
-    // High noise or a bad temperature: high already at 30 minutes, (almost) 10 when long
-    for (const [noise, temperature] of [[8, COMFORTABLE], [3, 30], [3, 12]]) {
-      expect(score(30, noise, temperature)).toBeCloseTo(high);
-      expect(score(60, noise, temperature)).toBeGreaterThan(9.9);
-    }
+    // High noise: high already at 30 minutes, 10 when long
+    expect(score(30, 8)).toBeCloseTo(high);
+    expect(score(60, 8)).toBe(10);
+    // A cold or hot train: (almost) 10 already at 30 minutes
+    for (const temperature of [12, 30]) expect(score(30, 3, temperature)).toBeGreaterThan(9.9);
   });
 
   it("reports activated rules", () => {

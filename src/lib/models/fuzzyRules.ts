@@ -6,8 +6,12 @@ export const SEATINGS: Seating[] = ["seated", "standing"];
 export const DURATION_LEVELS: DurationLevel[] = ["short", "medium", "long"];
 
 const SEVERITY: Record<Level, number> = { low: 0, medium: 1, high: 2 };
-// Too cold and too hot are both uncomfortable; the comfort band adds nothing.
-const THERMAL_SEVERITY: Record<ThermalLevel, number> = { cold: 2, comfortable: 0, hot: 2 };
+// High noise weighs more than one step above medium (pilot adjustment 2026-12-13: an otherwise
+// comfortable seated 30-minute journey with high noise is medium, not low).
+const NOISE_SEVERITY: Record<Level, number> = { low: 0, medium: 1, high: 3.5 };
+// Too cold and too hot are both uncomfortable; the comfort band adds nothing. Pilot adjustment
+// 2026-12-13: raised from 2 so that heat or cold alone makes an otherwise fine journey high.
+const THERMAL_SEVERITY: Record<ThermalLevel, number> = { cold: 6, comfortable: 0, hot: 6 };
 const SEATING_SEVERITY: Record<Seating, number> = { seated: 0, standing: 1 };
 const DURATION_SEVERITY: Record<DurationLevel, number> = { short: 0, medium: 1, long: 2 };
 
@@ -28,17 +32,19 @@ export function determineConsequent(
   const t = THERMAL_SEVERITY[temperature];
   const s = SEATING_SEVERITY[seating];
   const d = DURATION_SEVERITY[duration];
+  const badTemperature = temperature !== "comfortable";
 
   // Base discomfort severity
-  let severity = 1.5 * c + 1.0 * n + 1.0 * t + 2.0 * s;
+  let severity = 1.5 * c + NOISE_SEVERITY[noise] + t + 2.0 * s;
 
   // Interaction: crowding and standing, growing with duration (pilot adjustment:
   // a short crowded standing journey is medium and becomes high as it gets longer)
   if (c === 2 && s === 1) severity += 0.5 + 0.5 * d;
 
-  // Interaction: crowding and noise (pilot adjustment 2026-12-13: lowered from 1.0 so that a seated
-  // crowded, noisy journey scores below the same journey standing; standing rules are unchanged)
-  if (c === 2 && n === 2) severity += 0.5;
+  // Interaction: crowding and noise overlap (a crowded train is noisy partly because of the crowd), so
+  // together they count less than their sum. Pilot adjustment 2026-12-13: keeps a seated, crowded, noisy
+  // 30-minute journey medium now that high noise weighs more.
+  if (c === 2 && n === 2) severity -= 1.0;
 
   // Interaction: heat and crowding (body heat, stuffy air). Cold is not made worse by crowding.
   if (temperature === "hot" && c === 2) severity += 1.0;
@@ -52,12 +58,14 @@ export function determineConsequent(
   if (s === 1) severity += 1.25 * d;
 
   // Interaction: standing makes high noise or an uncomfortable temperature (too cold or too hot) worse
-  if (s === 1 && (n === 2 || t === 2)) severity += 0.75;
+  if (s === 1 && (n === 2 || badTemperature)) severity += 0.75;
+  // Interaction: heat and standing (fully hot + standing is very high even when everything else is fine)
+  if (s === 1 && temperature === "hot") severity += 1.0;
 
   // Prolonged exposure to uncomfortable conditions
   if (d === 2) {
     if (c === 2) severity += 0.5;
-    if (t === 2) severity += 0.5;
+    if (badTemperature) severity += 0.5;
     if (n === 2) severity += 0.5;
   }
 
