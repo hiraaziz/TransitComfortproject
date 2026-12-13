@@ -76,6 +76,13 @@ export async function listJourneys(): Promise<JourneyRow[]> {
   }
 }
 
+/** Delete one journey (researcher only). Returns false if it no longer exists. */
+export async function deleteJourney(journeyId: string): Promise<boolean> {
+  const { data, error } = await getSupabase().from("journeys").delete().eq("journey_id", journeyId).select("journey_id");
+  if (error) throw new Error(`Journey deletion failed: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
 /**
  * Save the passenger's final rating. Returns null when the journey does not
  * exist or was already completed (a completed journey is never modified).

@@ -170,7 +170,7 @@ function ResultsView({
       ) : (
         <>
           <Summary stats={stats} inProgressCount={inProgressCount} />
-          <ResultsTable rows={rows} />
+          <ResultsTable rows={rows} onDeleted={onRefresh} />
         </>
       )}
     </div>
@@ -236,73 +236,107 @@ function Summary({ stats, inProgressCount }: { stats: NonNullable<ReturnType<typ
   );
 }
 
-function ResultsTable({ rows }: { rows: ResultRow[] }) {
+function ResultsTable({ rows, onDeleted }: { rows: ResultRow[]; onDeleted: () => void }) {
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove(row: ResultRow, index: number) {
+    const when = new Date(row.completedAt).toLocaleString();
+    if (!window.confirm(`Delete entry #${index + 1} (${row.participantId}, ${when})? This cannot be undone.`)) return;
+    setDeleting(row.rowKey);
+    setError(null);
+    const res = await fetch(`/api/researcher/journeys/${row.rowKey}`, { method: "DELETE" }).catch(() => null);
+    setDeleting(null);
+    if (res?.ok || res?.status === 404) {
+      onDeleted();
+    } else {
+      const body = await res?.json().catch(() => ({}));
+      setError(body?.error ?? "Could not delete the entry. Please try again.");
+    }
+  }
+
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-      <table className="w-full min-w-[900px] text-sm">
-        <thead className="bg-slate-50 text-left text-slate-600">
-          <tr>
-            <th className="px-3 py-2 font-medium">#</th>
-            <th className="px-3 py-2 font-medium">Completed</th>
-            <th className="px-3 py-2 font-medium">Participant</th>
-            <th
-              className="px-3 py-2 font-medium"
-              title="Crowding (0–10) / noise (0–10) / temperature in °C (older journeys: thermal-discomfort rating 0–10)"
-            >
-              C / N / T
-            </th>
-            <th className="px-3 py-2 font-medium">Seating</th>
-            <th className="px-3 py-2 text-right font-medium">Min</th>
-            <th className="bg-amber-50 px-3 py-2 text-right font-medium text-amber-900">Actual</th>
-            {MODELS.map((m) => (
-              <th key={m.key} className={`px-3 py-2 text-right font-medium ${MODEL_COLORS[m.key]}`}>
-                {m.label}
-                <span className="block text-xs font-normal text-slate-400">prediction (error)</span>
+    <div className="space-y-3">
+      {error && <Alert tone="error">{error}</Alert>}
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <table className="w-full min-w-[900px] text-sm">
+          <thead className="bg-slate-50 text-left text-slate-600">
+            <tr>
+              <th className="px-3 py-2 font-medium">#</th>
+              <th className="px-3 py-2 font-medium">Completed</th>
+              <th className="px-3 py-2 font-medium">Participant</th>
+              <th
+                className="px-3 py-2 font-medium"
+                title="Crowding (0–10) / noise (0–10) / temperature in °C (older journeys: thermal-discomfort rating 0–10)"
+              >
+                C / N / T
               </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="tabular-nums">
-          {rows.map((r, i) => {
-            const closest = closestModels(r, COMPARED_MODELS);
-            return (
-              <tr key={`${r.participantId}-${r.createdAt}`} className="border-t border-slate-100">
-                <td className="px-3 py-2 text-slate-400">{i + 1}</td>
-                <td className="whitespace-nowrap px-3 py-2">{new Date(r.completedAt).toLocaleString()}</td>
-                <td className="px-3 py-2 font-mono text-xs">{r.participantId}</td>
-                <td className="px-3 py-2">
-                  {r.crowding} / {r.noise} /{" "}
-                  {r.temperatureC !== null ? `${r.temperatureC} °C` : `${r.thermalRating} (rating)`}
-                </td>
-                <td className="px-3 py-2 capitalize">{r.seating}</td>
-                <td className="px-3 py-2 text-right">{r.duration}</td>
-                <td className="bg-amber-50 px-3 py-2 text-right font-semibold">{r.actual}</td>
-                {MODELS.map((m) => {
-                  const isClosest = closest.includes(m.key);
-                  const err = r.predictions[m.key] - r.actual;
-                  return (
-                    <td
-                      key={m.key}
-                      className={`px-3 py-2 text-right ${isClosest ? "bg-green-100 font-semibold" : ""}`}
-                      title={isClosest ? "Nearer to the actual rating (fuzzy logic vs. weighted)" : undefined}
+              <th className="px-3 py-2 font-medium">Seating</th>
+              <th className="px-3 py-2 text-right font-medium">Min</th>
+              <th className="bg-amber-50 px-3 py-2 text-right font-medium text-amber-900">Actual</th>
+              {MODELS.map((m) => (
+                <th key={m.key} className={`px-3 py-2 text-right font-medium ${MODEL_COLORS[m.key]}`}>
+                  {m.label}
+                  <span className="block text-xs font-normal text-slate-400">prediction (error)</span>
+                </th>
+              ))}
+              <th className="px-3 py-2">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="tabular-nums">
+            {rows.map((r, i) => {
+              const closest = closestModels(r, COMPARED_MODELS);
+              return (
+                <tr key={r.rowKey} className="border-t border-slate-100">
+                  <td className="px-3 py-2 text-slate-400">{i + 1}</td>
+                  <td className="whitespace-nowrap px-3 py-2">{new Date(r.completedAt).toLocaleString()}</td>
+                  <td className="px-3 py-2 font-mono text-xs">{r.participantId}</td>
+                  <td className="px-3 py-2">
+                    {r.crowding} / {r.noise} /{" "}
+                    {r.temperatureC !== null ? `${r.temperatureC} °C` : `${r.thermalRating} (rating)`}
+                  </td>
+                  <td className="px-3 py-2 capitalize">{r.seating}</td>
+                  <td className="px-3 py-2 text-right">{r.duration}</td>
+                  <td className="bg-amber-50 px-3 py-2 text-right font-semibold">{r.actual}</td>
+                  {MODELS.map((m) => {
+                    const isClosest = closest.includes(m.key);
+                    const err = r.predictions[m.key] - r.actual;
+                    return (
+                      <td
+                        key={m.key}
+                        className={`px-3 py-2 text-right ${isClosest ? "bg-green-100 font-semibold" : ""}`}
+                        title={isClosest ? "Nearer to the actual rating (fuzzy logic vs. weighted)" : undefined}
+                      >
+                        {r.predictions[m.key].toFixed(2)}{" "}
+                        <span className="text-xs text-slate-500">
+                          ({err >= 0 ? "+" : "−"}
+                          {absError(r, m.key).toFixed(2)})
+                        </span>
+                      </td>
+                    );
+                  })}
+                  <td className="px-3 py-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => remove(r, i)}
+                      disabled={deleting !== null}
+                      className="rounded-md border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {r.predictions[m.key].toFixed(2)}{" "}
-                      <span className="text-xs text-slate-500">
-                        ({err >= 0 ? "+" : "−"}
-                        {absError(r, m.key).toFixed(2)})
-                      </span>
-                    </td>
-                  );
-                })}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
-        Green cells mark which of fuzzy logic and weighted is nearer to the participant&apos;s actual rating (both
-        when tied).
-      </p>
+                      {deleting === r.rowKey ? "Deleting…" : "Delete"}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
+          Green cells mark which of fuzzy logic and weighted is nearer to the participant&apos;s actual rating (both
+          when tied).
+        </p>
+      </div>
     </div>
   );
 }

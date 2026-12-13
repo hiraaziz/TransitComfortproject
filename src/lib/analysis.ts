@@ -10,6 +10,8 @@ export type ModelKey = (typeof MODELS)[number]["key"];
 
 /** One completed journey as sent to the researcher view. Never includes the journey id (a bearer token). */
 export interface ResultRow {
+  /** Opaque key for deleting this row (not the journey id). */
+  rowKey: string;
   createdAt: string;
   completedAt: string;
   participantId: string;
