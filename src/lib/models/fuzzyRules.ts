@@ -47,8 +47,12 @@ export function determineConsequent(
   // tiring, so an otherwise comfortable seated journey with high noise reaches ~6 at 45 minutes)
   if (n === 2) severity += 1.5 * d;
 
-  // Interaction: standing and duration
-  if (s === 1) severity += 0.5 * d;
+  // Interaction: standing and duration (pilot adjustment 2026-12-13: raised from 0.5 so that standing
+  // in otherwise normal conditions grows from medium at 30 minutes to high at 50+ minutes)
+  if (s === 1) severity += 1.25 * d;
+
+  // Interaction: standing makes high noise or an uncomfortable temperature (too cold or too hot) worse
+  if (s === 1 && (n === 2 || t === 2)) severity += 0.75;
 
   // Prolonged exposure to uncomfortable conditions
   if (d === 2) {

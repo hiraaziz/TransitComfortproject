@@ -31,9 +31,17 @@ describe("fuzzy rule base", () => {
     expect(combos.size).toBe(162);
   });
 
-  it("keeps the standing × duration interaction within the medium category", () => {
+  it("makes standing in normal conditions worse with duration: medium when short, high when long", () => {
     expect(determineConsequent("medium", "low", "comfortable", "standing", "short")).toBe("medium");
-    expect(determineConsequent("medium", "low", "comfortable", "standing", "long")).toBe("medium");
+    expect(determineConsequent("medium", "low", "comfortable", "standing", "medium")).toBe("medium");
+    expect(determineConsequent("medium", "low", "comfortable", "standing", "long")).toBe("high");
+  });
+
+  it("makes standing with high noise or a bad temperature high when short and very high when long", () => {
+    for (const [noise, temperature] of [["high", "comfortable"], ["low", "hot"], ["low", "cold"]] as const) {
+      expect(determineConsequent("medium", noise, temperature, "standing", "short")).toBe("high");
+      expect(determineConsequent("medium", noise, temperature, "standing", "long")).toBe("very_high");
+    }
   });
 
   it("treats cold and hot alike unless the train is crowded, where heat is worse", () => {
@@ -107,7 +115,7 @@ describe("fuzzy model", () => {
     );
   });
 
-  it("rates crowded standing as medium on a short journey and high from 40 minutes", () => {
+  it("rates crowded standing as medium on a short journey, high at 40 minutes and very high when long", () => {
     const score = (minutes: number) => predictFuzzy(journey(10, 0, COMFORTABLE, "standing", minutes)).score;
     // The "medium" and "high" output peaks (5 and 7.5) after rescaling
     const high = ((7.5 - CENTROID_MIN) / (CENTROID_MAX - CENTROID_MIN)) * 10;
@@ -115,7 +123,21 @@ describe("fuzzy model", () => {
     expect(score(35)).toBeGreaterThan(score(30));
     expect(score(40)).toBeGreaterThan(score(35));
     expect(score(40)).toBeCloseTo(high);
+    expect(score(60)).toBe(10);
+  });
+
+  it("rates standing in normal conditions about 5 at 30 minutes, rising to high from 50 minutes", () => {
+    const high = ((7.5 - CENTROID_MIN) / (CENTROID_MAX - CENTROID_MIN)) * 10;
+    const score = (minutes: number, noise = 3, temperature = COMFORTABLE) =>
+      predictFuzzy(journey(5, noise, temperature, "standing", minutes)).score;
+    expect(score(30)).toBeCloseTo(5.0);
+    expect(score(45)).toBeGreaterThan(score(30));
     expect(score(60)).toBeCloseTo(high);
+    // High noise or a bad temperature: high already at 30 minutes, (almost) 10 when long
+    for (const [noise, temperature] of [[8, COMFORTABLE], [3, 30], [3, 12]]) {
+      expect(score(30, noise, temperature)).toBeCloseTo(high);
+      expect(score(60, noise, temperature)).toBeGreaterThan(9.9);
+    }
   });
 
   it("reports activated rules", () => {
